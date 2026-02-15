@@ -129,6 +129,7 @@ interface UserProfile {
 - Use AWS Cognito for OAuth integration and user pool management
 - Store user profiles in DynamoDB with email as GSI for account merging
 - JWT tokens expire after 1 hour, refresh tokens after 30 days
+- **Email Notifications**: Use Amazon SES (Simple Email Service) to send suspension notifications when Warning_Count reaches 5
 
 ### 2. Safety Shield Service
 
@@ -236,12 +237,26 @@ interface TutorEngineService {
   
   // Evaluate quiz answer
   evaluateAnswer(sessionId: string, questionId: string, answer: string): Promise<Evaluation>
+  
+  // Handle multi-page sessions
+  proceedToNextPage(sessionId: string): Promise<SessionResult>
+  
+  // Offer session continuation options
+  offerContinuationOptions(sessionId: string): Promise<ContinuationOptions>
 }
 
 interface SessionResult {
   sessionId: string
   currentSentence: number
   totalSentences: number
+  currentPage: number
+  totalPages: number
+}
+
+interface ContinuationOptions {
+  canProceedToNextPage: boolean
+  nextPageAvailable: boolean
+  options: ('next_page' | 'end_session')[]
 }
 
 interface TutorResponse {
@@ -278,6 +293,7 @@ interface Evaluation {
 - Context window: Include extracted text, current sentence, student's comprehension level
 - Implement adaptive pacing by tracking question frequency and quiz performance
 - Use Claude's vision capabilities for diagram/formula explanation
+- **Multi-Page Sessions**: After quiz completion, offer "Next Page" or "End Session" options. If user uploads multiple pages, track currentPage and totalPages in session metadata
 
 **System Prompt Template**:
 ```
@@ -392,6 +408,8 @@ interface Session {
   status: 'active' | 'idle' | 'completed'
   currentSentence: number
   totalSentences: number
+  currentPage: number
+  totalPages: number
   language: string
   comprehensionLevel: number // 0-100
   questionCount: number
@@ -712,6 +730,8 @@ async function invokeTutor(sessionId: string, input: string): AsyncIterator<Tuto
   status: "active" | "idle" | "completed",
   currentSentence: number,
   totalSentences: number,
+  currentPage: number,
+  totalPages: number,
   language: string,
   comprehensionLevel: number,
   questionCount: number,

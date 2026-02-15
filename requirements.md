@@ -1,10 +1,128 @@
 # Requirements Document: ShikshaFlow
 
-## Introduction
+---
+
+## Part 1: Strategic Overview (Judge-Ready)
+
+### A. The Core Pitch (The "Why")
+
+#### 1. The Problem Gap
+**What exact pain point does the static textbook have that we are solving?**
+
+Static textbooks are passive, monotonous, and fail to engage students. They cannot:
+- Answer questions in real-time
+- Adapt explanations to individual comprehension levels
+- Provide interactive assessments with immediate feedback
+- Explain content in multiple Indian languages
+- Make learning engaging through conversation and real-world examples
+
+Students get bored, lose focus, and struggle to understand complex concepts without a tutor to guide them. ShikshaFlow transforms this passive reading experience into an active, conversational learning session.
+
+#### 2. The Target User
+**Who is the specific persona?**
+
+Indian K-12 students (Classes 6-12) studying Science, History, and Mathematics who:
+- Find textbooks boring and difficult to understand alone
+- Cannot afford private tutors (₹500-2000/hour)
+- Need explanations in their regional language
+- Want to learn at their own pace with instant doubt resolution
+- Require a safe, monitored learning environment compliant with Indian regulations
+
+#### 3. The Solution
+**What is ShikshaFlow in one sentence?**
+
+ShikshaFlow is a voice-first AI tutoring platform that transforms uploaded textbook pages into interactive, conversational learning sessions with real-time doubt resolution, karaoke-style highlighting, and multi-language support—all while ensuring safety compliance with Indian IT Rules 2021.
+
+---
+
+### B. The "Tough" Judge Questions (The "How")
+
+#### 4. Differentiation (The "Moat")
+**Why can't a student just use standard ChatGPT?**
+
+ShikshaFlow provides three critical capabilities that ChatGPT cannot:
+
+1. **Line-by-Line Visual Synchronization**: Our karaoke-style sentence highlighting (using Amazon Polly speech marks) keeps students visually engaged by highlighting exactly what the AI is explaining in real-time. ChatGPT has no visual sync with textbook content.
+
+2. **Real-Time Voice Interruption with Context Preservation**: Students can "Raise Hand" to interrupt mid-explanation, ask doubts, and the AI resumes from the exact sentence where it paused—maintaining full context. ChatGPT loses context and cannot resume seamlessly.
+
+3. **Indian Vernacular Support with Neural Voices**: Native support for 8 Indian languages (Hindi, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, English) with high-quality neural voices optimized for Indian accents. ChatGPT's voice is English-centric and lacks regional language quality.
+
+4. **Safety Shield for Indian Compliance**: Built-in content moderation (Rekognition + Comprehend) with 5-strike warning system ensures compliance with Indian IT Rules 2021 and BNS—critical for parental trust and legal operation in India.
+
+#### 5. Technical Feasibility
+**How do we ensure it isn't slow/laggy?**
+
+We achieve sub-1-second response latency through three optimizations:
+
+1. **Audio Pre-fetching**: While the current sentence plays, we generate audio for the next 3 sentences in the background and buffer them. This eliminates silence gaps and creates seamless conversation flow.
+
+2. **Streaming Responses from Bedrock**: We use Amazon Bedrock's `InvokeModelWithResponseStream` API to stream AI responses token-by-token instead of waiting for complete responses, reducing perceived latency by 2x.
+
+3. **Static Audio Caching**: Common phrases like "Correct!", "Good job!", "Does that make sense?" are pre-generated in all 8 languages and cached on CloudFront CDN, delivering <50ms playback vs 500-1000ms from real-time generation.
+
+**Result**: Total interaction latency <1 second, creating a human-like conversational feel.
+
+#### 6. Safety & Ethics
+**How do we prevent misuse by students?**
+
+Three-layer safety system:
+
+1. **5-Strike Warning System**: Every policy violation increments a user's warning count. At 5 warnings, the account is automatically suspended. This prevents repeated misuse while giving students a chance to correct behavior.
+
+2. **Rekognition Image Scanning**: Every uploaded image is scanned by Amazon Rekognition's `DetectModerationLabels` API (confidence threshold 0.7) for inappropriate visual content including nudity, violence, hate symbols, and drugs—blocking uploads instantly.
+
+3. **Comprehend Text Scanning**: Extracted text is analyzed by Amazon Comprehend's `DetectToxicContent` API for profanity, hate speech, insults, and graphic content—ensuring textual safety.
+
+4. **3-Year Violation Logging**: All violations are logged with timestamp, type, user ID, and content hash in DynamoDB with 3-year retention for legal compliance with Indian IT Rules 2021.
+
+#### 7. Cost Sustainability
+**Is this affordable to run?**
+
+Yes—we achieve 70% cost reduction through two strategies:
+
+1. **Context Pruning (60% Token Savings)**: Instead of sending full chat history to Claude, we intelligently prune to keep only:
+   - Current page text (indexed sentences)
+   - Last 3 Q&A pairs (6 messages)
+   - Session metadata (comprehension level, current sentence)
+   - Current page visual elements only
+
+   **Impact**: 2000 tokens → 800 tokens per request = 60% cost reduction on Bedrock API calls.
+
+2. **Static Audio Caching (90% Polly Savings)**: Pre-generate 20 common feedback phrases in all 8 languages during deployment, store on S3 with CloudFront CDN (1-year cache). Total size: ~8MB.
+
+   **Impact**: 90% reduction in Polly API calls for repetitive phrases.
+
+**Cost per student session**: Estimated ₹2-5 vs ₹500-2000 for a human tutor.
+
+#### 8. The Success Metric
+**How do we prove it works?**
+
+Two measurable metrics:
+
+1. **Pop Quiz Accuracy (Comprehension Metric)**: After each page explanation, students take 2-3 auto-generated quiz questions. We track:
+   - Comprehension Level = (Correct Answers / Total Questions) × 100
+   - **Target**: >70% average comprehension across all students
+   - **Validation**: Students who score >70% demonstrate effective learning
+
+2. **Engagement Time (Retention Metric)**: We measure:
+   - Average session duration
+   - Pages completed per session
+   - Return rate (students who start a second session within 7 days)
+   - **Target**: >15 minutes average session, >3 pages per session, >60% return rate
+   - **Validation**: High engagement indicates students find it valuable vs boring textbooks
+
+**Proof of Impact**: If students consistently score >70% on quizzes and return for multiple sessions, we've solved the boredom problem while ensuring learning effectiveness.
+
+---
+
+## Part 2: Introduction
 
 ShikshaFlow is a voice-first interactive learning platform that acts as a human-like personal tutor. The system uses AI to read uploaded textbook pages and explain them with real-world examples, humor, and adaptive pacing. It supports multiple subjects (Science, History, Math) and provides interactive doubt resolution with safety compliance for Indian educational standards.
 
-## Glossary
+---
+
+## Part 3: Glossary
 
 - **ShikshaFlow_System**: The complete AI tutoring platform including frontend, backend, AI services, and safety systems
 - **Student**: A user who uploads content and receives tutoring
@@ -20,7 +138,9 @@ ShikshaFlow is a voice-first interactive learning platform that acts as a human-
 - **Pop_Quiz**: Interactive assessment questions generated after content explanation
 - **Idle_Mode**: System state triggered after 30 seconds of student silence
 
-## Requirements
+---
+
+## Part 4: Functional Requirements
 
 ### Requirement 1: User Authentication and Account Management
 
